@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Pratique d'examen CySA+ — RPG</title>
+<style>
+  :root{
+    --bg:#050507;
+    --panel:#071018;
+    --accent:#00ff88;
+    --muted:#8fb3a6;
+    --danger:#ff5252;
+    --gold:#ffcc33;
+  }
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#000010 0%, #02020a 60%);font-family: "Segoe UI", Roboto, "Courier New", monospace;color:#b8f0d9;}
+  .app{max-width:1100px;margin:18px auto;padding:20px;border-radius:10px;background:linear-gradient(180deg, rgba(10,12,20,0.6), rgba(5,6,10,0.75));box-shadow:0 8px 30px rgba(0,0,0,0.6);}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  h1{margin:0;font-size:1.3rem;color:var(--gold)}
+  .mj{font-size:0.9rem;color:var(--accent);opacity:0.95}
+  .top-right{display:flex;gap:12px;align-items:center}
+  .timer{background:#100f14;padding:8px 12px;border-radius:8px;border:1px solid rgba(0,255,136,0.08)}
+  .timer .count{font-family: "Courier New", monospace;font-weight:700}
+  .score-box{background:#081018;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,204,51,0.06);min-width:140px;text-align:center}
+  .container{display:grid;grid-template-columns: 1fr 360px;gap:18px;}
+  .left{background:linear-gradient(180deg,#07111a,#041018);padding:16px;border-radius:10px;border:1px solid rgba(255,255,255,0.02)}
+  .right{background:linear-gradient(180deg,#081218,#051018);padding:16px;border-radius:10px;border:1px solid rgba(255,255,255,0.02)}
+  .scenario{font-size:0.95rem;color:var(--muted);line-height:1.5;padding:8px;background:#041018;border-radius:8px;margin-bottom:12px}
+  .question-title{font-size:1.05rem;margin-bottom:8px;color:var(--accent)}
+  .choices{display:grid;grid-template-columns:1fr;gap:10px;margin-top:8px}
+  .choice-btn{background:#071820;border:1px solid rgba(0,255,136,0.06);padding:12px;border-radius:8px;color:#c8fff0;cursor:pointer;text-align:left;font-size:0.95rem;transition:transform .08s,box-shadow .08s}
+  .choice-btn:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,255,136,0.06)}
+  .choice-btn.correct{background:linear-gradient(90deg,#063b26,#084b35);border-color:rgba(0,255,136,0.3)}
+  .choice-btn.wrong{background:linear-gradient(90deg,#3a0b0b,#4a1010);border-color:rgba(255,82,82,0.3)}
+  .explain{margin-top:12px;padding:12px;border-radius:8px;background:#041318;color:#d3fff0;font-size:0.92rem}
+  .small{font-size:0.85rem;color:var(--muted)}
+  .log{height:320px;overflow:auto;padding:8px;background:#02060a;border-radius:8px;border:1px dashed rgba(255,255,255,0.02);font-family:monospace;font-size:0.85rem;color:#a8f2d9}
+  .progress{height:12px;background:#031418;border-radius:8px;overflow:hidden;margin-top:12px}
+  .progress > i{display:block;height:100%;background:linear-gradient(90deg,#00ff88,#00b38a);width:0%}
+  .controls{display:flex;gap:8px;margin-top:12px}
+  .btn{padding:8px 12px;border-radius:8px;background:#091217;border:1px solid rgba(255,255,255,0.03);cursor:pointer;color:#bff7df}
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04)}
+  .footer-note{margin-top:10px;color:var(--muted);font-size:0.85rem}
+  .turn-summary{margin-top:12px;padding:10px;border-radius:8px;background:#03141c;color:#dbffe8;font-size:0.9rem}
+  .badge{display:inline-block;padding:6px 10px;border-radius:999px;background:linear-gradient(90deg,#ffcc33,#ff9f1c);color:#050505;font-weight:700}
+  /* timer warning */
+  .timer.warn{animation: pulse 1s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 rgba(255,82,82,0.0)}50%{box-shadow:0 0 18px rgba(255,82,82,0.14)}100%{box-shadow:0 0 0 rgba(255,82,82,0)}}
+  /* responsive */
+  @media(max-width:980px){.container{grid-template-columns:1fr}.right{order:2}.left{order:1}}
+</style>
+</head>
+<body>
+<div class="app" role="application" aria-label="Pratique d'examen CySA+ RPG">
+  <header>
+    <div>
+      <h1>Pratique d'examen CySA+ — RPG</h1>
+      <div class="mj">Maître du jeu : <span id="mj-name">Maître-Analyste</span> — Objectif : 25 tours</div>
+    </div>
+    <div class="top-right">
+      <div class="timer" id="timerBox">Temps : <span class="count" id="timer">--</span></div>
+      <div class="score-box">Score : <div id="scoreDisplay">0</div></div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="left">
+      <div class="scenario" id="scenarioBox">
+        <strong>Scénario :</strong><br>
+        Tu es analyste au sein du SOC d'une grande organisation. Chaque tour représente une alerte ou un mini-cas. Réponds correctement pour gagner de l'XP et des points. <br><br>
+        Règles rapides : <ul class="small"><li>25 tours par partie</li><li>Chaque bonne réponse = +10 points, mauvaise = -5 points</li><li>120 secondes par question</li></ul>
+      </div>
+
+      <div class="question-panel">
+        <div class="question-title" id="questionTitle">Prêt ? Appuie sur <strong>Démarrer la partie</strong>.</div>
+        <div class="small">Tour <span id="tourNumber">0</span> / 25</div>
+        <div class="choices" id="choicesBox" style="margin-top:10px"></div>
+        <div class="explain" id="explainBox" style="display:none"></div>
+
+        <div class="controls">
+          <button class="btn" id="startBtn">Démarrer la partie</button>
+          <button class="btn ghost" id="skipBtn">Passer (−5 pts)</button>
+          <button class="btn ghost" id="endBtn">Terminer la partie</button>
+        </div>
+
+        <div class="progress"><i id="progressBar"></i></div>
+        <div class="turn-summary" id="turnSummary" style="display:none"></div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div><strong>Journal du Maître du jeu</strong></div>
+      <div class="log" id="mjLog">Bienvenue, analyste. Prépare-toi : les menaces ne dorment jamais...</div>
+
+      <div style="margin-top:12px">
+        <div class="small">Détails de la partie</div>
+        <div id="stats" style="margin-top:8px">
+          <div class="small">Tours complétés : <span id="completedTours">0</span></div>
+          <div class="small">Bonnes réponses : <span id="goodCount">0</span></div>
+          <div class="small">Mauvaises réponses : <span id="badCount">0</span></div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="small">Conseils rapides :</div>
+        <ul class="small" style="margin-top:6px;color:var(--muted)">
+          <li>Lis le scénario — souvent une petite phrase contient l'indice clé.</li>
+          <li>Pense isolation / containment pour réponses immédiates.</li>
+          <li>Si tu hésites, privilégie la réponse qui limite le plus la surface d'attaque.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-note">Thème RPG activé — tu resteras guidé par le Maître du jeu pendant toute la partie.</div>
+</div>
+
+<script>
+/* ===========================
+   QUESTIONS : 75 items
+   Structure per question:
+    {
+      id: "Q01",
+      domain: "Threat Management",
+      question: "...",
+      choices: ["A","B","C","D"],
+      correct: "texte exact du choix correct",
+      explanation: "explication de la bonne réponse et bref pourquoi les autres sont moins adaptées"
+    }
+   =========================== */
+
+const ALL_QUESTIONS = [
+  { id:"Q01", domain:"Network Forensics", question:"Vous observez dans le SIEM plusieurs connexions sortantes fréquentes à des IPs connues pour être des serveurs C2. Quelle est l'action immédiate la plus appropriée ?", choices:["Isoler l'hôte suspect du réseau","Ajouter les IPs à la liste blanche","Lancer un scan de vulnérabilités sur tout le segment","Redémarrer le serveur concerné"], correct:"Isoler l'hôte suspect du réseau", explanation:"Isolation première : limiter l'exfiltration ou commande à distance. Ajouter à la liste blanche expose davantage, scanner tout le segment est une étape secondaire, redémarrer pourrait détruire des preuves." },
+  { id:"Q02", domain:"Endpoint", question:"Un employé rapporte que son poste redémarre de façon inattendue et plusieurs connexions PowerShell non signées apparaissent dans les logs. Quelle étape de réponse initiale est prioritaire ?", choices:["Collecter un dump mémoire et isoler la machine","Effacer les logs et redémarrer la machine","Désinstaller PowerShell","Modifier le mot de passe de l'utilisateur"], correct:"Collecter un dump mémoire et isoler la machine", explanation:"Préserver preuves (dump mémoire), puis isoler pour containment. Effacer logs détruit preuves, désinstaller PowerShell pas faisable rapidement, changer mot de passe utile plus tard." },
+  { id:"Q03", domain:"Vulnerability Management", question:"Une vulnérabilité critique Affects Service X a un exploit public. Quelle action suit la meilleure pratique de gestion des correctifs ?", choices:["Appliquer le correctif en priorité sur les systèmes exposés","Attendre le prochain cycle de maintenance","Désactiver tout le service dans l'organisation","Blacklist l'IP de l'attaquant"], correct:"Appliquer le correctif en priorité sur les systèmes exposés", explanation:"Appliquer patchs aux assets exposés d'abord. Attendre est risqué, désactiver service peut impacter business, blacklisting n'atténue pas la vulnérabilité." },
+  { id:"Q04", domain:"SIEM", question:"Un SIEM corrèle plusieurs événements faibles (échecs d'authentification, changement de GPO, activité anormale) ; quel concept explique la puissance de cette corrélation ?", choices:["Détection basée sur contexe et corrélation","Détection signature seulement","Firewalling","Sauvegarde régulière"], correct:"Détection basée sur contexe et corrélation", explanation:"Corrélation permet assembler petits indices en indicateur d'incident. Signatures seules manquent ce contexte; firewall/sauvegarde n'expliquent pas corrélation." },
+  { id:"Q05", domain:"Web Security", question:"Une application web présente des paramètres utilisateurs insérés sans échappement dans le HTML. Quel type d'attaque est le risque principal ?", choices:["Cross-site scripting (XSS)","DDoS","Brute force","ARP spoofing"], correct:"Cross-site scripting (XSS)", explanation:"Injection de contenu non échappé mène à XSS. DDoS/brute force/ARP spoofing sont des vecteurs différents." },
+  { id:"Q06", domain:"Authentication", question:"Quelle mesure réduit le plus efficacement le risque d'accès non autorisé sur des comptes à privilèges ?", choices:["Activer MFA (authentification multi-facteur)","Augmenter la complexité du mot de passe uniquement","Utiliser un VPN","Désactiver les comptes inactifs"], correct:"Activer MFA (authentification multi-facteur)", explanation:"MFA ajoute une couche supplémentaire d'identité — plus efficace que mot de passe seul. VPN et désactivation aident mais ne remplacent pas MFA." },
+  { id:"Q07", domain:"Incident Response", question:"Lors d'un incident, quel document ou plan devriez-vous consulter en premier pour conduire la réponse ?", choices:["Plan de réponse aux incidents (IRP)","Manuel d'utilisateur","Contrat fournisseur","Politique de vacances"], correct:"Plan de réponse aux incidents (IRP)", explanation:"Le IRP définit rôles, communications et procédures ; c'est la base pour agir. Les autres documents ne sont pas pertinents." },
+  { id:"Q08", domain:"Threat Intel", question:"Quelle source d'information fournirait la meilleure donnée enrichie pour relier une adresse IP à une campagne de malware ?", choices:["Flux de renseignements TI (threat intel) de réputation","Le BIOS du serveur","Le service de messagerie interne","Des logs de sauvegarde"], correct:"Flux de renseignements TI (threat intel) de réputation", explanation:"Threat intel fournit contexte réputationnel pour IPs. Les autres éléments ne donnent pas directement le lien." },
+  { id:"Q09", domain:"Malware Analysis", question:"Quel indicateur dans un binaire suggère une technique d'obfuscation/défense contre analyse ?", choices:["Chaînes encodées/obfusquées","Présence d'icônes","Taille du fichier faible","Nom du fichier explicite"], correct:"Chaînes encodées/obfusquées", explanation:"Chaînes encodées cachent fonctionnalités ; icônes/noms ne prouvent rien, taille seule non significative." },
+  { id:"Q10", domain:"Network", question:"Qu'est-ce qui est le plus efficace pour réduire le bruit de faux positifs d'un IDS ?", choices:["Tuning des règles et création d'exceptions basées sur contexte","Désactiver l'IDS","Augmenter la sensibilité de toutes les signatures","Redémarrer le réseau"], correct:"Tuning des règles et création d'exceptions basées sur contexte", explanation:"Ajuster règles selon contexte réduit faux positifs. Désactiver ou augmenter sensibilité aggrave le problème." },
+  { id:"Q11", domain:"Logs", question:"Quelle donnée est la plus utile pour déterminer si une connexion distante est légitime ?", choices:["Adresse IP + user agent + horaire d'accès + utilisateur lié","Nom de la machine uniquement","Taille des paquets uniquement","Nom du processus local"], correct:"Adresse IP + user agent + horaire d'accès + utilisateur lié", explanation:"Combinaison d'éléments permet corrélation et décision ; une seule donnée est rarement suffisante." },
+  { id:"Q12", domain:"Attack Framework", question:"La technique MITRE ATT&CK 'Command and Scripting Interpreter' correspond à laquelle des activités suivantes ?", choices:["Exécution de scripts PowerShell ou bash pour exécuter des commandes sur la machine","Phishing par email","Utilisation d'un VPN","Scan de ports"], correct:"Exécution de scripts PowerShell ou bash pour exécuter des commandes sur la machine", explanation:"Interpréteurs de commande = exécution par script ; phishing/scan sont autres techniques." },
+  { id:"Q13", domain:"Privilege Escalation", question:"Quel indicateur suspect suggère une tentative d'escalade de privilèges sur Windows ?", choices:["Création/modification d'un service système","Ouverture d'un document Word normal","Requête DNS trivial","Requête DHCP standard"], correct:"Création/modification d'un service système", explanation:"Créer/modifier services est un vecteur d'escalade/persist. Les autres sont banals." },
+  { id:"Q14", domain:"Forensics", question:"Pourquoi est-il important de capturer une image disque lors d'une enquête ?", choices:["Préserver l'état complet pour analyses forensiques ultérieures","Réparer immédiatement le système","Effacer les logs","Installer un nouvel OS"], correct:"Préserver l'état complet pour analyses forensiques ultérieures", explanation:"Image disque conserve preuves ; réparer ou effacer détruit preuves." },
+  { id:"Q15", domain:"Cloud", question:"Quel contrôle est essentiel pour restreindre l'accès aux ressources cloud ?", choices:["IAM (Identity and Access Management) avec rôles minimaux","Installer antivirus sur la machine locale","Augmenter les snapshots","Compresser les données"], correct:"IAM (Identity and Access Management) avec rôles minimaux", explanation:"IAM et principe de moindre privilège régissent accès cloud ; snapshots/compression non liés." },
+  { id:"Q16", domain:"Monitoring", question:"Quel est le principal avantage de la télémétrie centralisée (SIEM) ?", choices:["Corréler événements sources multiples pour détecter attaques complexes","Augmenter la vitesse internet","Compresser les logs","Changer les permissions utilisateurs"], correct:"Corréler événements sources multiples pour détecter attaques complexes", explanation:"Centraliser facilite corrélation et détection ; les autres options ne sont pas des avantages SIEM." },
+  { id:"Q17", domain:"Remediation", question:"Après identification d'une machine compromise, quelle action suit généralement la phase 'containment' ?", choices:["Remediation et suppression du point d'entrée (patch, credentials)","Rendre la machine publique","Supprimer toutes les sauvegardes","Ignorer l'alerte"], correct:"Remediation et suppression du point d'entrée (patch, credentials)", explanation:"On doit corriger la faille et révoquer comptes compromis après containment." },
+  { id:"Q18", domain:"Encryption", question:"Que protège principalement le chiffrement au repos ?", choices:["Confidentialité des données stockées","La bande passante","Les performances du serveur","La latence réseau"], correct:"Confidentialité des données stockées", explanation:"Chiffrement au repos protège la confidentialité ; il n'améliore pas perf/latence." },
+  { id:"Q19", domain:"Phishing", question:"Quel indice dans un email est le plus révélateur d'un phishing ciblé (spear-phishing) ?", choices:["Adresse d'expéditeur modifiée ou domaine usurpé et demande urgente d'action","Présence d'une pièce jointe uniquement","Signature courte","Taille du message"], correct:"Adresse d'expéditeur modifiée ou domaine usurpé et demande urgente d'action", explanation:"Usurpation/demande d'urgence est typique. Pièce jointe seule pas toujours malveillante." },
+  { id:"Q20", domain:"Network", question:"Pourquoi la segmentation réseau améliore-t-elle la sécurité ?", choices:["Limite la propagation latérale et réduit surface d'attaque","Accélère le CPU","Diminue la taille des fichiers","Améliore le SEO"], correct:"Limite la propagation latérale et réduit surface d'attaque", explanation:"Segmentation isole zones pour contenir compromission ; autres réponses hors sujet." },
+  { id:"Q21", domain:"IDS/IPS", question:"Quelle différence principale distingue un IDS d'un IPS ?", choices:["IDS alerte, IPS bloque/arrête en temps réel","IDS crypte, IPS compresse","IDS est hardware, IPS software","IDS sauvegarde, IPS restaure"], correct:"IDS alerte, IPS bloque/arrête en temps réel", explanation:"IDS détecte/alerte; IPS peut intervenir pour bloquer." },
+  { id:"Q22", domain:"Supply Chain", question:"Quel risque majeur provient d'une dépendance à un fournisseur tiers ?", choices:["Introduction de vulnérabilités ou composants compromis","Amélioration automatique de la sécurité","Réduction des coûts","Augmentation de la vitesse réseau"], correct:"Introduction de vulnérabilités ou composants compromis", explanation:"Tiers peuvent introduire code/vecteurs compromis; les autres propos ne sont pas des risques primaires." },
+  { id:"Q23", domain:"Logging", question:"Quel est l'intérêt de la synchronisation temporelle (NTP) dans les logs distribués ?", choices:["Corrélation précise des événements entre systèmes","Augmenter l'espace disque","Améliorer la couleur de l'interface","Réduire le CPU"], correct:"Corrélation précise des événements entre systèmes", explanation:"Horodatage cohérent indispensable pour reconstruire chronologie des incidents." },
+  { id:"Q24", domain:"Passwords", question:"Pourquoi utiliser un gestionnaire de mots de passe ?", choices:["Générer et stocker des mots de passe uniques et complexes","Les partager dans Slack","Les écrire sur le bureau","Utiliser le même pour tout"], correct:"Générer et stocker des mots de passe uniques et complexes", explanation:"Gestionnaires réduisent réutilisation et faiblesse des mots ; autres pratiques dangereuses." },
+  { id:"Q25", domain:"Ransomware", question:"Quelle stratégie réduit le plus l'impact d'un ransomware ?", choices:["Sauvegardes hors ligne et tests de restauration","Installer plus de logiciels non vérifiés","Supprimer l'antivirus","Partager mots de passe"], correct:"Sauvegardes hors ligne et tests de restauration", explanation:"Sauvegardes fiables permettent restauration sans payer. Les autres actions aggravent vulnérabilité." },
+  { id:"Q26", domain:"Forensics", question:"Quel artefact est souvent exploitable pour retracer une exfiltration via HTTP ?", choices:["Logs proxy/HTTP et entêtes, uri de requêtes","Fichier hosts local uniquement","Taille du disque","Nom d'utilisateur Windows seul"], correct:"Logs proxy/HTTP et entêtes, uri de requêtes", explanation:"Logs HTTP/proxy contiennent URI et entêtes utiles pour tracer exfiltration." },
+  { id:"Q27", domain:"SOC", question:"Quel KPI est utile pour mesurer l'efficacité d'un SOC ?", choices:["MTTR (Mean Time To Respond) et temps de détection","Nombre d'imprimantes","Taille du logo","Couleur des serveurs"], correct:"MTTR (Mean Time To Respond) et temps de détection", explanation:"Temps de détection et réponse sont indicateurs clés SOC; autres items non pertinents." },
+  { id:"Q28", domain:"Threat Hunting", question:"Quelle approche est caractéristique d'une chasse proactive aux menaces ?", choices:["Rechercher TTPs non corrélés aux alertes existantes","Attendre les tickets utilisateurs","Désactiver les logs","Redémarrer le SIEM"], correct:"Rechercher TTPs non corrélés aux alertes existantes", explanation:"Hunting trouve activités cachées en analysant TTPs; attendre tickets est réactif." },
+  { id:"Q29", domain:"Encryption", question:"Quel mécanisme utilise une paire de clés publique/privée ?", choices:["Chiffrement asymétrique (ex: RSA)","Chiffrement symétrique (ex: AES)","Hashing (ex: SHA-256)","Compression ZIP"], correct:"Chiffrement asymétrique (ex: RSA)", explanation:"Asymétrique utilise paire clés; AES est symétrique, hashing n'est pas chiffrement." },
+  { id:"Q30", domain:"Cloud", question:"Quel principe appliqué aux permissions cloud améliore la sécurité ?", choices:["Principe du moindre privilège","Donner accès admin à tous","Désactiver les logs","Laisser les comptes sans MFA"], correct:"Principe du moindre privilège", explanation:"Donner uniquement permissions nécessaires réduit risques. Les autres options fragilisent sécurité." },
+  { id:"Q31", domain:"Network", question:"Quel protocole chiffree les communications web côté client-serveur ?", choices:["HTTPS (TLS)","HTTP","FTP","Telnet"], correct:"HTTPS (TLS)", explanation:"HTTPS utilise TLS pour chiffrer communications; HTTP non chiffré." },
+  { id:"Q32", domain:"SIEM", question:"Comment réduire le temps d'investigation sur une alerte SIEM ?", choices:["Enrichissement automatique (whois, geoip, réputation) et corrélation","Ignorer toutes les alertes","Supprimer le SIEM","Augmenter logs bruts"], correct:"Enrichissement automatique (whois, geoip, réputation) et corrélation", explanation:"Enrichissement fournit contexte pour triage rapide; ignorer ou supprimer est incorrect." },
+  { id:"Q33", domain:"Phishing", question:"Quel contre-mesure réduit l'efficacité d'une campagne de phishing ?", choices:["Formation des utilisateurs et simulations régulières","Bloquer l'Internet pour tous","Désinstaller le client mail","Changer la couleur du fond"], correct:"Formation des utilisateurs et simulations régulières", explanation:"Formation améliore détection humaine; bloquer internet n'est pas viable." },
+  { id:"Q34", domain:"Malware", question:"Dans l'analyse dynamique d'un échantillon malveillant, quel élément faut-il surveiller de près ?", choices:["Connexions réseau sortantes et DNS","Nom du contact RH","Date du fichier uniquement","Résolution d'écran"], correct:"Connexions réseau sortantes et DNS", explanation:"Comms réseau révèlent C2/exfiltration ; autres éléments non déterminants." },
+  { id:"Q35", domain:"Vulnerability", question:"Pourquoi prioriser une vulnérabilité CVSS élevée affectant un serveur exposé ?", choices:["Exposition + sévérité = risque élevé → priorité haute","Parce que la CVSS est toujours fausse","Parce que ça ralentit le serveur","Pour diminuer le disque"], correct:"Exposition + sévérité = risque élevé → priorité haute", explanation:"Combiner score CVSS et exposition détermine priorité; les autres raisons ne sont pas valides." },
+  { id:"Q36", domain:"Hardening", question:"Quel paramètre est recommandé pour réduire l'attaque par force brute sur SSH ?", choices:["Désactiver l'authentification par mot de passe et utiliser clés publiques","Laisser compte root accessible par mot de passe","Augmenter le timeout SSH","Redémarrer SSH toutes les heures"], correct:"Désactiver l'authentification par mot de passe et utiliser clés publiques", explanation:"Les clés publiques sont plus résistantes aux brute-force; garder root par mot de passe est dangereux." },
+  { id:"Q37", domain:"Logs", question:"Que gagnera-t-on en conservant des logs d'accès pendant 1 an ?", choices:["Capacité d'enquête sur incidents passés et conformité","Rien de pertinent","Meilleure vitesse réseau","Dimensionnement CPU"], correct:"Capacité d'enquête sur incidents passés et conformité", explanation:"Long retention aide investigations/légales; autres items hors-sujet." },
+  { id:"Q38", domain:"Incident", question:"Lorsque vous suspectez une exfiltration, quelle mesure immédiate devrait-on prendre ?", choices:["Bloquer les canaux suspects et capturer le traffic pour analyse","Effacer les fichiers suspects","Désactiver le monitoring","Ignorer le signal"], correct:"Bloquer les canaux suspects et capturer le traffic pour analyse", explanation:"Blocage + capture permettent containment + preuve; effacer supprime preuve." },
+  { id:"Q39", domain:"Forensics", question:"Pourquoi conserver les horodatages originaux des fichiers pendant une enquête ?", choices:["Préserver la chronologie pour corrélation et preuves","Changer les horodatages pour masquer l'incident","Améliorer la vitesse d'accès","Compresser les logs"], correct:"Préserver la chronologie pour corrélation et preuves", explanation:"Chronologie essentielle; la modifier ruine l'investigation." },
+  { id:"Q40", domain:"Detection", question:"Quel type de détection peut repérer des anomalies d'authentification d'un utilisateur rarement actif ?", choices:["Détection comportementale (UEBA)","Détection signature uniquement","Compression des logs","Sauvegarde incrémentale"], correct:"Détection comportementale (UEBA)", explanation:"UEBA détecte écarts comportementaux ; signatures seules ne suffisent pas." },
+  { id:"Q41", domain:"Cloud", question:"Quel risque lié au stockage public S3 est fréquent ?", choices:["Objets exposés (bucket non restreint) et fuite de données","Amélioration des performances","Réduction coûts","Meilleure compatibilité"], correct:"Objets exposés (bucket non restreint) et fuite de données", explanation:"Bucket public mal configuré = fuite facile; autres effets non liés." },
+  { id:"Q42", domain:"SOC", question:"Quelle est une bonne pratique pour la rotation des shifts SOC ?", choices:["Handover détaillé et documenté entre shifts","Ne rien transmettre entre shifts","Arrêter le SOC la nuit","Changer le téléphone"], correct:"Handover détaillé et documenté entre shifts", explanation:"Handover évite perte d'information ; ne rien transmettre ruine continuité." },
+  { id:"Q43", domain:"Threat Intel", question:"Quelle donnée est priorisée pour enrichir un indicateur IP suspect ?", choices:["Derniers sighting, réputation, ASN et contexte géographique","Taille du fichier local","Mot de passe de l'utilisateur","Nom du poste"], correct:"Derniers sighting, réputation, ASN et contexte géographique", explanation:"Ces enrichissements aident triage ; autres informations inutiles." },
+  { id:"Q44", domain:"Hardening", question:"Pourquoi appliquer des configurations sécurisées (benchmarks) sur serveurs ?", choices:["Réduire les vecteurs d'attaque et standardiser sécurité","Améliorer couleurs des logs","Augmenter le stockage","Réduire l'age du hardware"], correct:"Réduire les vecteurs d'attaque et standardiser sécurité", explanation:"Benchmarks (CIS etc.) diminuent surface d'attaque et homogénéisent paramètres." },
+  { id:"Q45", domain:"Authentication", question:"Quel est l'avantage d'utiliser des certificats pour l'authentification machine-à-machine ?", choices:["Forte assurance d'identité sans partage de secrets facilement","Ils rendent le réseau plus lent","Ils remplacent les logs","Ils compressent les données"], correct:"Forte assurance d'identité sans partage de secrets facilement", explanation:"Certificats évitent stockage de mots de passe et offrent non-repudiation." },
+  { id:"Q46", domain:"Detection", question:"Un utilisateur ouvre soudainement un grand nombre de connexions sortantes vers des IPs inconnues : quelle catégorie d'alerte cela évoque ?", choices:["Comportement anormal / possible botnet ou exfiltration","Défaillance hardware","Mise à jour du navigateur","Problème d'imprimante"], correct:"Comportement anormal / possible botnet ou exfiltration", explanation:"Pattern sortant massif ressemble à botnet/exfiltration ; autres éléments non pertinents." },
+  { id:"Q47", domain:"Vulnerability", question:"Que signifie 'CVSS' ?", choices:["Common Vulnerability Scoring System","Certificate Verification Secure System","Centralized Vulnerability Secure Storage","Cloud Vendor Security Standard"], correct:"Common Vulnerability Scoring System", explanation:"CVSS est un standard pour noter la sévérité des vulnérabilités." },
+  { id:"Q48", domain:"Remediation", question:"Après containment d'un incident, quelle étape intervient avant la mise en production sécurisée ?", choices:["Root cause analysis et corrections permanentes","Ignorer et repartir","Changer les couleurs de l'interface","Supprimer les sauvegardes"], correct:"Root cause analysis et corrections permanentes", explanation:"Comprendre cause racine évite réapparition ; autres actions non appropriées." },
+  { id:"Q49", domain:"Network", question:"Pourquoi monitorer DNS dans un SOC ?", choices:["Beaucoup de C2 ou exfiltration utilisent DNS, indicateurs utiles","DNS n'est jamais utilisé par malware","Pour améliorer la latence","Pour produire des rapports visuels uniquement"], correct:"Beaucoup de C2 ou exfiltration utilisent DNS, indicateurs utiles", explanation:"DNS est vecteur fréquent pour C2 ou tunneling; le monitorer est précieux." },
+  { id:"Q50", domain:"Forensics", question:"Quel outil est typiquement utilisé pour capturer du trafic réseau pour analyse ?", choices:["tcpdump / Wireshark","Bloc-notes","MS Paint","Calculatrice"], correct:"tcpdump / Wireshark", explanation:"tcpdump/Wireshark sont standards pour capture/analyse réseau; les autres sont hors-sujet." },
+  { id:"Q51", domain:"Phishing", question:"Quel élément technique peut être vérifié pour détecter un lien de phishing ?", choices:["URL affichée vs URL réelle (hover) et certificat TLS","Taille du message","Nombre de pièces jointes","Nom de domaine uniquement"], correct:"URL affichée vs URL réelle (hover) et certificat TLS", explanation:"Comparer URL et vérifier certificat aide à détecter usurpation; autres indices insuffisants seuls." },
+  { id:"Q52", domain:"SOC", question:"Quelle donnée clé un analyste SOC devrait fournir dans un ticket d'incident ?", choices:["Résumé, impact, preuves (logs), étapes suivies et recommandation","Nom du manager uniquement","Taille du disque","Version du navigateur"], correct:"Résumé, impact, preuves (logs), étapes suivies et recommandation", explanation:"Ticket clair accélère remediation et handover; champs isolés insuffisants." },
+  { id:"Q53", domain:"Threat Hunting", question:"Quel indicateur aiderait à détecter compromission via un package malveillant importé par un développeur ?", choices:["Commits récents avec binaires ou dépendances non standard et connexions sortantes","Nom de l'éditeur de code","Résolution DNS interne","Etat thermique du CPU"], correct:"Commits récents avec binaires ou dépendances non standard et connexions sortantes", explanation:"Combinaison code inhabituel + trafic suspect signale compromission du pipeline de dev." },
+  { id:"Q54", domain:"Cloud", question:"Quel contrôle réduit le risque d'accès non autorisé aux fonctions serverless ?", choices:["Scopes/roles least privilege et rotation clés d'API","Augmenter mémoire de la function","Changer la couleur du fond","Augmenter le timeout"], correct:"Scopes/roles least privilege et rotation clés d'API", explanation:"Roles minimaux + gestion clés limitent impact si credentials volés." },
+  { id:"Q55", domain:"Malware", question:"Quel signe dans les logs DNS peut indiquer une tache C2 utilisant DNS tunneling ?", choices:["Requêtes DNS longues avec sous-domaines aléatoires et volumes fréquents","Requêtes DNS avec TTL normal","Requêtes ARP","Requêtes NTP"], correct:"Requêtes DNS longues avec sous-domaines aléatoires et volumes fréquents", explanation:"DNS tunneling utilise sous-domaines encodés pour exfiltrer; TTL normal etc. ne suffisent pas." },
+  { id:"Q56", domain:"Security Architecture", question:"Quel composant est clé pour la séparation entre environnements prod/test ?", choices:["Environnements réseau séparés et contrôle d'accès (segmentation)","Portail web unique","Une seule base de données partagée","Utiliser le même compte admin partout"], correct:"Environnements réseau séparés et contrôle d'accès (segmentation)", explanation:"Séparer prod/test évite propagation des erreurs/attaques; partage admin augmente risques." },
+  { id:"Q57", domain:"Incident Response", question:"Quelle communication est essentielle durant un incident majeur ?", choices:["Canal sécurisé pour l'équipe IR et notification aux parties prenantes critiques","Publier all-hands sur les réseaux sociaux","Envoyer l'alerte à tout le monde via email public","Rien communiquer"], correct:"Canal sécurisé pour l'équipe IR et notification aux parties prenantes critiques", explanation:"Communications contrôlées évitent fuite d'info et garantissent coordination." },
+  { id:"Q58", domain:"Vulnerability", question:"Quel mécanisme évite la divulgation d'information sur les versions d'un service web ?", choices:["Désactiver les bannières et informations détaillées dans en-têtes HTTP","Afficher les versions complètes dans l'en-tête","Augmenter la vitesse réseau","Changer la langue"], correct:"Désactiver les bannières et informations détaillées dans en-têtes HTTP", explanation:"Masquer versions réduit renseignement exploitable pour attaquants." },
+  { id:"Q59", domain:"Logging", question:"Pourquoi chiffrer les logs sensibles en transit/au repos ?", choices:["Pour protéger données sensibles et respecter conformité","Parce que ça rend tout plus lent","Pour éviter d'avoir des logs","Pour cacher les erreurs"], correct:"Pour protéger données sensibles et respecter conformité", explanation:"Logs peuvent contenir PII/credentials; chiffrer protège confidentialité et conformité." },
+  { id:"Q60", domain:"Threat Intel", question:"Quel rôle joue le 'TTP' dans le threat intel ?", choices:["Décrire tactiques, techniques et procédures utilisées par adversaires","Mesurer vitesse du réseau","Gérer les permissions des utilisateurs","Compresser les logs"], correct:"Décrire tactiques, techniques et procédures utilisées par adversaires", explanation:"TTPs aident comprendre modus operandi adversaire pour detection/remediation." },
+  { id:"Q61", domain:"Detection", question:"Qu'est-ce qu'un 'kill chain' en cybersécurité ?", choices:["Chaîne d'étapes typiques d'une intrusion (reconnaissance → exfiltration)","Un type de firewall","Une commande linux","Un virus spécifique"], correct:"Chaîne d'étapes typiques d'une intrusion (reconnaissance → exfiltration)", explanation:"Kill chain modèle étapes d'attaque pour mieux détecter/intervenir." },
+  { id:"Q62", domain:"SOC", question:"Quelle compétence est très utile pour un analyste SOC pour investiguer efficacement ?", choices:["Compréhension des logs, regex, et outils réseau (tcpdump/wireshark)","Savoir dessiner logos","Savoir piloter un drone","Savoir monter une imprimante"], correct:"Compréhension des logs, regex, et outils réseau (tcpdump/wireshark)", explanation:"Techniques d'analyse log et réseau sont fondamentales; autres compétences non pertinentes." },
+  { id:"Q63", domain:"Authentication", question:"Pourquoi révoquer des credentials compromis rapidement ?", choices:["Empêcher l'accès persistant de l'attaquant et stopper exfiltration","Pour améliorer la vitesse réseau","Pour réduire la bande passante","Pour diminuer la taille des backups"], correct:"Empêcher l'accès persistant de l'attaquant et stopper exfiltration", explanation:"Révocation stoppe accès non autorisé ; autres effets non liés." },
+  { id:"Q64", domain:"Hardening", question:"Quel contrôle empêche l'exécution de code non autorisé sur endpoints ?", choices:["Application whitelisting (ex: AppLocker)","Augmenter la RAM","Changer le nom du serveur","Supprimer logs"], correct:"Application whitelisting (ex: AppLocker)", explanation:"Whitelist empêche lancement binaire non approuvé ; autres actions inefficaces." },
+  { id:"Q65", domain:"Forensics", question:"Quand capture-t-on un dump mémoire ?", choices:["Lorsque l'on soupçonne activité en mémoire (processus injectés, clés de chiffrement en RAM)","Jamais","Lors d'une mise à jour normale","Uniquement pour sauvegarde"], correct:"Lorsque l'on soupçonne activité en mémoire (processus injectés, clés de chiffrement en RAM)", explanation:"RAM contient artefacts volatiles utiles; capture cruciale dans cas d'activité en mémoire." },
+  { id:"Q66", domain:"Network", question:"Que fournit l'analyse des paquets (pcap) qu'un simple log ne fournit pas ?", choices:["Contenu des échanges, séquences TCP, payloads et interactions détaillées","Informations RH","Nom du manager","Statistiques de réunion"], correct:"Contenu des échanges, séquences TCP, payloads et interactions détaillées", explanation:"pcap permet reconstituer flux et payloads ; logs résument événements." },
+  { id:"Q67", domain:"Incident", question:"Quelle étape est nécessaire après remediation avant retourner en production ?", choices:["Validation, tests et surveillance renforcée (monitoring post remédiation)","Rien, remettre en prod immédiatement","Effacer toutes les preuves","Redémarrer tout sans test"], correct:"Validation, tests et surveillance renforcée (monitoring post remédiation)", explanation:"Vérifier correctifs et surveiller réapparition avant full prod." },
+  { id:"Q68", domain:"Threat Hunting", question:"Quel type d'activité est un bon point de départ pour hunt ?","choices":["Comparaison de baselines et recherche d'anomalies","Changer les mots de passe de tous","Désactiver le réseau","Arrêter le SIEM"], correct:"Comparaison de baselines et recherche d'anomalies", explanation:"Comparer baseline permet détecter écarts ; autres actions non pertinentes." },
+  { id:"Q69", domain:"Cloud", question:"Quel mécanisme protège les API exposées publiquement ?", choices:["Rate limiting, auth tokens, et revocation keys","Rien ne fonctionne","Augmenter la mémoire","Réduire la fréquence des backups"], correct:"Rate limiting, auth tokens, et revocation keys", explanation:"Contrôles techniques limitent abus/exposition; autres options non liées." },
+  { id:"Q70", domain:"Malware", question:"Quelle méthode peut révéler behavior d'un binaire malveillant sans endommager l'environnement ?", choices:["Sandboxing / bac à sable et monitoring réseau","Lancer sur infra production","Déployer en prod","Ignorer le binaire"], correct:"Sandboxing / bac à sable et monitoring réseau", explanation:"Sandbox permet exécution contrôlée et observation du comportement." },
+  { id:"Q71", domain:"Logging", question:"Quel format standard facilite la corrélation des logs entre systèmes ?", choices:["JSON ou CEF/LEEF normalisés pour SIEM ingestion","PDF","DOCX","BMP"], correct:"JSON ou CEF/LEEF normalisés pour SIEM ingestion", explanation:"Formats structurés facilitent ingestion et parsing; formats doc/images ne conviennent pas." },
+  { id:"Q72", domain:"SOC", question:"Pourquoi automatiser des playbooks dans le SOC ?", choices:["Pour accélérer triage, containment et réduire interventions manuelles répétitives","Pour remplacer totalement l'équipe","Pour augmenter le bruit d'alertes","Pour supprimer logs"], correct:"Pour accélérer triage, containment et réduire interventions manuelles répétitives", explanation:"Automatisation gère tâches répétitives et accélère réponse; pas pour remplacer jugement humain." },
+  { id:"Q73", domain:"Threat Intel", question:"Quel workflow est utile pour intégrer un IoC dans le SIEM ?", choices:["Enrichir IoC, prioriser par réputation, déployer règles de détection","Ignorer l'IoC","Supprimer tous les logs","Partager publiquement sans vérification"], correct:"Enrichir IoC, prioriser par réputation, déployer règles de détection", explanation:"Processus méthodique évite faux positifs et cible efficaces." },
+  { id:"Q74", domain:"Detection", question:"Parmi ces indicateurs, lequel est fortement lié à mouvement latéral ?", choices:["Tentatives SMB/PSExec entre hôtes internes","Taux d'erreur d'impression","Usage de webcam","Mise à jour de l'antivirus"], correct:"Tentatives SMB/PSExec entre hôtes internes", explanation:"PSExec/SMB sont outils utilisés fréquemment pour lateral movement; autres items non liés." },
+  { id:"Q75", domain:"Incident Response", question:"Quel élément doit faire partie d'un rapport post-incident utile ?", choices:["Résumé, timeline, impact, root cause, actions correctives et leçons apprises","Un screenshot du bureau","La couleur de fond du rapport","Le mot de passe admin"], correct:"Résumé, timeline, impact, root cause, actions correctives et leçons apprises", explanation:"Rapport complet documente l'incident et actions pour éviter répétition; autres éléments inappropriés." }
+];
+
+/* ===========================
+   JEU : logique
+   =========================== */
+
+const TOTAL_TOURS = 25;
+const PER_QUESTION_TIME = 120; // secondes
+
+let availableQuestions = []; // indices
+let currentQuestion = null;
+let currentShuffledChoices = [];
+let tour = 0;
+let score = 0;
+let timer = null;
+let timeLeft = 0;
+let stats = {good:0,bad:0,completed:0};
+let turnLog = []; // store details per tour
+
+// UI refs
+const startBtn = document.getElementById('startBtn');
+const skipBtn  = document.getElementById('skipBtn');
+const endBtn   = document.getElementById('endBtn');
+const timerEl  = document.getElementById('timer');
+const timerBox = document.getElementById('timerBox');
+const scoreDisplay = document.getElementById('scoreDisplay');
+const questionTitle = document.getElementById('questionTitle');
+const choicesBox = document.getElementById('choicesBox');
+const explainBox = document.getElementById('explainBox');
+const progressBar = document.getElementById('progressBar');
+const mjLog = document.getElementById('mjLog');
+const tourNumber = document.getElementById('tourNumber');
+const completedTours = document.getElementById('completedTours');
+const goodCount = document.getElementById('goodCount');
+const badCount = document.getElementById('badCount');
+const turnSummary = document.getElementById('turnSummary');
+
+function logMJ(text){
+  const now = new Date().toLocaleTimeString();
+  mjLog.innerHTML = `[${now}] ${text}\n` + mjLog.innerHTML;
+}
+
+// shuffle util
+function shuffleArray(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+// prepare new game
+function prepareGame(){
+  availableQuestions = ALL_QUESTIONS.map((q,i)=>i);
+  availableQuestions = shuffleArray(availableQuestions);
+  tour = 0;
+  score = 0;
+  stats = {good:0,bad:0,completed:0};
+  turnLog = [];
+  updateUI();
+  logMJ("La partie est prête. Appuie sur Démarrer la partie pour lancer les 25 tours.");
+}
+
+// update score/progress
+function updateUI(){
+  scoreDisplay.textContent = score;
+  progressBar.style.width = `${(tour/TOTAL_TOURS)*100}%`;
+  tourNumber.textContent = Math.min(tour+1, TOTAL_TOURS);
+  completedTours.textContent = stats.completed;
+  goodCount.textContent = stats.good;
+  badCount.textContent = stats.bad;
+}
+
+// start game
+function startGame(){
+  startBtn.disabled = true;
+  skipBtn.disabled = false;
+  endBtn.disabled = false;
+  logMJ("Début de la partie. Que le meilleur analyste gagne !");
+  nextTurn();
+}
+
+// end game prematurely
+function endGameEarly(){
+  clearInterval(timer);
+  concludeGame();
+}
+
+// get next question
+function nextTurn(){
+  explainBox.style.display = 'none';
+  turnSummary.style.display = 'none';
+  if(tour >= TOTAL_TOURS){
+    concludeGame();
+    return;
+  }
+  // draw a question
+  const qidx = availableQuestions.pop();
+  currentQuestion = ALL_QUESTIONS[qidx];
+  tour++;
+  // shuffle choices such that correct position random
+  currentShuffledChoices = shuffleArray(currentQuestion.choices);
+  // record start time
+  startTimer(PER_QUESTION_TIME);
+  displayQuestion();
+  updateUI();
+  logMJ(`Tour ${tour} : ${currentQuestion.id} — ${currentQuestion.domain}`);
+}
+
+// display
+function displayQuestion(){
+  questionTitle.innerHTML = `<span style="color:var(--gold)">Tour ${tour} :</span> ${currentQuestion.question}`;
+  choicesBox.innerHTML = "";
+  currentShuffledChoices.forEach((c, idx)=>{
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.innerHTML = `<strong>${String.fromCharCode(65+idx)}.</strong> ${c}`;
+    btn.onclick = ()=> handleAnswer(c, idx, btn);
+    choicesBox.appendChild(btn);
+  });
+  explainBox.style.display = 'none';
+  explainBox.innerHTML = "";
+  // update progress bar
+  progressBar.style.width = `${((tour-1)/TOTAL_TOURS)*100}%`;
+}
+
+// start timer
+function startTimer(seconds){
+  clearInterval(timer);
+  timeLeft = seconds;
+  timerEl.textContent = formatTime(timeLeft);
+  timerBox.classList.remove('warn');
+  timer = setInterval(()=>{
+    timeLeft--;
+    timerEl.textContent = formatTime(timeLeft);
+    if(timeLeft <= 30) timerBox.classList.add('warn');
+    if(timeLeft <= 0){
+      clearInterval(timer);
+      timerBox.classList.remove('warn');
+      logMJ(`Temps écoulé pour ${currentQuestion.id}. Décompte automatique comme mauvaise réponse.`);
+      handleAnswer(null, null, null, true); // timed out
+    }
+  },1000);
+}
+
+// format time mm:ss
+function formatTime(s){
+  const mm = Math.floor(s/60).toString().padStart(2,'0');
+  const ss = (s%60).toString().padStart(2,'0');
+  return `${mm}:${ss}`;
+}
+
+// handle answer
+function handleAnswer(choiceText, choiceIndex, btnElement, timedOut=false){
+  clearInterval(timer);
+  // disable all buttons
+  document.querySelectorAll('.choice-btn').forEach(b=>b.disabled=true);
+  const correctText = currentQuestion.correct;
+  const isCorrect = (!timedOut) && (choiceText === correctText);
+  let pointsChange = 0;
+  let note = "";
+  if(isCorrect){
+    pointsChange = 10;
+    score += pointsChange;
+    stats.good++;
+    if(btnElement) btnElement.classList.add('correct');
+    note = "Bonne réponse !";
+    // show explanation and reasons why others are wrong
+    showExplanation(true, choiceText);
+    logMJ(`Tour ${tour} : Réponse correcte (+${pointsChange}).`);
+  } else {
+    pointsChange = -5;
+    score += pointsChange;
+    stats.bad++;
+    // highlight correct button
+    document.querySelectorAll('.choice-btn').forEach((b, i)=>{
+      if(b.textContent.includes(correctText)) b.classList.add('correct');
+    });
+    if(choiceIndex !== null && choiceIndex !== undefined && choiceIndex >=0){
+      // mark chosen wrong
+      document.querySelectorAll('.choice-btn')[choiceIndex].classList.add('wrong');
+    }
+    // show explanation
+    showExplanation(false, choiceText, timedOut);
+    logMJ(`Tour ${tour} : Réponse incorrecte (${timedOut ? 'timeout' : 'mauvaise'} ${pointsChange}).`);
+  }
+
+  stats.completed++;
+  // record turn
+  turnLog.push({
+    tour: tour,
+    qid: currentQuestion.id,
+    domain: currentQuestion.domain,
+    question: currentQuestion.question,
+    choices: currentShuffledChoices,
+    chosen: choiceText,
+    correct: correctText,
+    correctBool: isCorrect,
+    timeTaken: PER_QUESTION_TIME - timeLeft,
+    pointsChange: pointsChange,
+    explanation: currentQuestion.explanation
+  });
+
+  // update UI counts
+  updateUI();
+  // show mini summary & auto next after short delay
+  turnSummary.style.display = 'block';
+  turnSummary.innerHTML = `<strong>${note}</strong> ${isCorrect ? `+${pointsChange} XP` : `${pointsChange} XP`}. Temps pris : ${PER_QUESTION_TIME - timeLeft}s.`;
+  // auto next after 4s to keep flow (simulate exam pace)
+  setTimeout(()=>{
+    // small pause to let user read explanation
+    if(tour >= TOTAL_TOURS) concludeGame();
+    else nextTurn();
+  },4000);
+}
+
+// show explanation block
+function showExplanation(didWin, choiceText, timedOut=false){
+  explainBox.style.display = 'block';
+  const correctText = currentQuestion.correct;
+  const base = currentQuestion.explanation || "";
+  let html = "";
+  if(didWin){
+    html += `<div><strong>✔️ Bonne réponse :</strong> ${correctText}</div>`;
+    html += `<div style="margin-top:8px">${base}</div>`;
+    html += `<hr style="opacity:0.06;margin:8px 0">`;
+    html += `<div><strong>Pourquoi les autres choix sont moins adaptés :</strong></div><ul>`;
+    currentShuffledChoices.forEach(c=>{
+      if(c === correctText) return;
+      // generic but contextual reasons
+      html += `<li><em>${c}</em> — généralement moins adaptée car elle n'adresse pas directement l'objectif immédiat de containment/identification ou est une action secondaire.</li>`;
+    });
+    html += `</ul>`;
+  } else {
+    if(timedOut){
+      html += `<div><strong>⌛ Temps écoulé.</strong> La réponse correcte était : <strong>${correctText}</strong></div>`;
+      html += `<div style="margin-top:8px">${base}</div>`;
+    } else {
+      html += `<div><strong>❌ Mauvaise réponse.</strong> Tu as choisi : <strong>${choiceText || '—'}</strong></div>`;
+      html += `<div style="margin-top:8px">Réponse correcte : <strong>${correctText}</strong></div>`;
+      html += `<div style="margin-top:8px">${base}</div>`;
+    }
+    html += `<hr style="opacity:0.06;margin:8px 0">`;
+    html += `<div><strong>Brève note sur les distracteurs :</strong></div><ul>`;
+    currentShuffledChoices.forEach(c=>{
+      if(c === correctText){
+        html += `<li><em>${c}</em> — c'est l'action la plus appropriée en priorité.</li>`;
+      } else {
+        html += `<li><em>${c}</em> — option moins prioritaire/insuffisante pour une réponse immédiate et/ou détruit des preuves ou n'aborde pas directement la menace.</li>`;
+      }
+    });
+    html += `</ul>`;
+  }
+  explainBox.innerHTML = html;
+}
+
+// conclude game
+function concludeGame(){
+  clearInterval(timer);
+  // compute summary
+  const finalScore = score;
+  const good = stats.good;
+  const bad = stats.bad;
+  const completed = stats.completed;
+  // compute domains strengths
+  const domainStats = {};
+  turnLog.forEach(t=>{
+    if(!domainStats[t.domain]) domainStats[t.domain] = {total:0,good:0,bad:0};
+    domainStats[t.domain].total++;
+    if(t.correctBool) domainStats[t.domain].good++; else domainStats[t.domain].bad++;
+  });
+  // create advice
+  let advice = "";
+  // look for domains with more bad than good
+  const weakDomains = Object.entries(domainStats).filter(([k,v])=>v.bad > v.good).map(x=>x[0]);
+  if(weakDomains.length){
+    advice += `<div>🔎 Domaines à renforcer : <strong>${weakDomains.join(', ')}</strong>.</div>`;
+    advice += `<div class="small" style="margin-top:8px">Conseil : pratiquer plus d'exercices ciblés sur ces domaines, revoir playbooks IR et analyser exemples SIEM/MITRE ATT&CK.</div>`;
+  } else {
+    advice += `<div>🏆 Bon équilibre sur les domaines — continue ainsi en approfondissant l'analyse de logs et l'investigation.</div>`;
+  }
+  // badge
+  let badge = "";
+  if(finalScore >= 200) badge = `<span class="badge">Expert SOC</span>`;
+  else if(finalScore >= 100) badge = `<span class="badge">Analyste confirmé</span>`;
+  else badge = `<span class="badge">Analyste en formation</span>`;
+
+  // build report HTML
+  let report = `<h2>Partie terminée — Résumé</h2>`;
+  report += `<div style="margin-top:8px"><strong>Score final :</strong> ${finalScore} (${badge})</div>`;
+  report += `<div style="margin-top:6px"><strong>Tours complétés :</strong> ${completed} / ${TOTAL_TOURS} — Bonnes : ${good} — Mauvaises : ${bad}</div>`;
+  report += `<div style="margin-top:10px">${advice}</div>`;
+  report += `<div style="margin-top:12px"><strong>Détails par domaine (extrait) :</strong><ul>`;
+  Object.entries(domainStats).forEach(([d,vals])=>{
+    report += `<li>${d} — ${vals.good}/${vals.total} correct</li>`;
+  });
+  report += `</ul></div>`;
+
+  // detailed log table (compact)
+  report += `<div style="margin-top:12px"><strong>Historique des tours (extrait):</strong><ol>`;
+  turnLog.slice(0,50).forEach(t=>{
+    report += `<li><strong>${t.qid}</strong> [${t.domain}] — Choisi: ${t.chosen || '—'} — Correct: ${t.correct} — Résultat: ${t.correctBool ? 'OK' : 'KO'} — pts: ${t.pointsChange}</li>`;
+  });
+  report += `</ol></div>`;
+
+  // present report in UI
+  questionTitle.innerHTML = `Jeu terminé — voici ton rapport`;
+  choicesBox.innerHTML = "";
+  explainBox.style.display = 'block';
+  explainBox.innerHTML = report;
+  // disable controls
+  startBtn.disabled = false;
+  skipBtn.disabled = true;
+  endBtn.disabled = true;
+  // final logs
+  logMJ(`Partie terminée. Score final : ${finalScore}.`);
+  // reset progress
+  progressBar.style.width = `100%`;
+}
+
+// skip (counts as wrong)
+function skipQuestion(){
+  if(!currentQuestion) return;
+  logMJ(`Le joueur a choisi de passer la question — pénalité appliquée.`);
+  handleAnswer(null, null, null, false);
+}
+
+// attach events
+startBtn.addEventListener('click', ()=>{
+  prepareGame(); // ensure fresh deck
+  startGame();
+});
+skipBtn.addEventListener('click', ()=> {
+  if(confirm("Passer la question ? Cela applique -5 points.")) skipQuestion();
+});
+endBtn.addEventListener('click', ()=> {
+  if(confirm("Terminer la partie maintenant ?")) endGameEarly();
+});
+
+// initial prepare
+prepareGame();
+
+</script>
+</body>
+</html>
